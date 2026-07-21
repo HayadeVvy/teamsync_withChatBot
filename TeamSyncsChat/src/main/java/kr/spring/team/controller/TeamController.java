@@ -109,6 +109,21 @@ public class TeamController {
 				.filter(c -> c.getKanban_status() == 4)
 				.count();
 
+		// 2-1) 칸반 보드 요약 위젯용 카드 목록: 위젯에 필요한 필드만 추려서 전달
+		SimpleDateFormat kanbanSdf = new SimpleDateFormat("yyyy-MM-dd");
+		List<java.util.Map<String, Object>> kanbanSummary = allCards.stream()
+				.map(c -> {
+					java.util.Map<String, Object> m = new java.util.HashMap<>();
+					m.put("card_num", c.getCard_num());
+					m.put("title", c.getTitle());
+					m.put("tag", c.getTag());
+					m.put("tag_color", c.getTag_color());
+					m.put("kanban_status", c.getKanban_status());
+					m.put("deadline", c.getDeadline() != null ? kanbanSdf.format(c.getDeadline()) : null);
+					return m;
+				})
+				.collect(Collectors.toList());
+
 		// 3) 총 채팅 수(채팅 채널 수): selectChannelList(user_num, team_num)
 		long userNum = principal.getUsersVO().getUser_num();
 		List<ChatChannelVO> channels = chatService.selectChannelList(userNum, teamNum);
@@ -121,6 +136,7 @@ public class TeamController {
 		model.addAttribute("doneKanbanCount", doneKanbanCount);
 		model.addAttribute("totalChannelCount", totalChannelCount);
 		model.addAttribute("activeMemberCount", activeMemberCount);
+		model.addAttribute("kanbanSummary", kanbanSummary);
 		// ─────────────────────────────────────────────────────
 
 		// 5) 주별 일정 수 추이(최근 8주, 이번 주 포함) - 대시보드 라인 차트용.

@@ -4,9 +4,9 @@ let teamCalendar;
 let teamCalendarFilter = 'ALL';
 let selectedTeamScheduleEvent = null;
 
-/* TODO: 백엔드 연동 전까지는 빈 배열.
-   실데이터 연결 시 컨트롤러에서 내려주는 값으로 교체 예정 */
-const kanban = [];
+// 서버(TeamController.dashboard())에서 집계해 dashboard.html 인라인 스크립트로 심어준 값을 사용.
+// (dashboard.html에서 team-dashboard.js보다 먼저 window.kanbanSummary를 설정해둠)
+const kanban = window.kanbanSummary || [];
 const notices = [];
 const members = [];
 
@@ -172,6 +172,18 @@ function renderNotices() {
     `).join('');
 }
 
+// 칸반 카드 상태 코드(KanbanCardVO.kanban_status): 1=할 일, 2=진행 중, 3=검토, 4=완료
+// (kanban_write.js, kanban.js와 동일한 코드 체계를 사용)
+const KANBAN_MINI_LANES = [
+    {status: 1, label: '할 일'},
+    {status: 2, label: '진행 중'},
+    {status: 3, label: '검토'},
+    {status: 4, label: '완료'}
+];
+
+// 미니 위젯에는 레인당 최대 이만큼의 카드만 미리보기로 표시(전체 개수는 laneHead에 표시)
+const KANBAN_MINI_LANE_PREVIEW_LIMIT = 4;
+
 function renderMiniKanban() {
     const miniKanban = document.getElementById('miniKanban');
     if (!miniKanban) return;
@@ -183,37 +195,30 @@ function renderMiniKanban() {
         return;
     }
 
-    const lanes = [
-        {k: 'TODO', label: '할 일'},
-        {k: 'DOING', label: '진행 중'},
-        {k: 'REVIEW', label: '검토 중'},
-        {k: 'DONE', label: '완료'}
-    ];
+    const today = getToday();
 
-    const tagColors = {
-        FE: ['#f1edff', '#6c5ce7'],
-        BE: ['#eef9f4', '#34b77b'],
-        UX: ['#fff5ea', '#c46121']
-    };
-
-    miniKanban.innerHTML = lanes.map(l => {
-        const cards = kanban.filter(c => c.status === l.k);
+    miniKanban.innerHTML = KANBAN_MINI_LANES.map(l => {
+        const cards = kanban.filter(c => c.kanban_status === l.status);
+        const previewCards = cards.slice(0, KANBAN_MINI_LANE_PREVIEW_LIMIT);
+        const hiddenCount = cards.length - previewCards.length;
 
         return `
             <div class="lane">
                 <div class="laneHead">${l.label}<span class="cnt">${cards.length}</span></div>
-                ${cards.map(c => {
-                    const [bg, tc] = tagColors[c.tag] || ['#f4f6fb', '#555'];
-                    const over = c.deadline < new Date().toISOString().slice(0, 10);
+                ${previewCards.map(c => {
+                    const tag = c.tag || '기타';
+                    const tagColor = tag === '기타' ? '#8b95a5' : (c.tag_color || '#6c5ce7');
+                    const over = l.status !== 4 && c.deadline && c.deadline < today;
 
                     return `
-                        <div class="kCard">
-                            <span class="kTag" style="background:${bg};color:${tc}">${c.tag}</span>
-                            <div>${c.title}</div>
-                            <div class="deadline ${over ? 'over' : ''}">${over ? '⚠ ' : ''} ~${c.deadline}</div>
+                        <div class="kCard" onclick="location.href='/kanban/board'">
+                            <span class="kTag" style="background:${tagColor}22;color:${tagColor}">${escapeTeamHtml(tag)}</span>
+                            <div>${escapeTeamHtml(c.title)}</div>
+                            <div class="deadline ${over ? 'over' : ''}">${over ? '⚠ ' : ''}${c.deadline ? '~' + c.deadline : '마감일 없음'}</div>
                         </div>
                     `;
                 }).join('')}
+                ${hiddenCount > 0 ? `<div class="moreHint">외 ${hiddenCount}건 더 있음</div>` : ''}
             </div>
         `;
     }).join('');
@@ -225,7 +230,7 @@ function updateKanbanProgress() {
     if (!label || !bar) return;
 
     const total = kanban.length;
-    const done = kanban.filter(c => c.status === 'DONE').length;
+    const done = kanban.filter(c => c.kanban_status === 4).length;
     const percent = total === 0 ? 0 : Math.round((done / total) * 100);
 
     label.textContent = `진행률 ${percent}%`;
