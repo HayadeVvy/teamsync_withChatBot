@@ -20,7 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Controller
 public class MainController {
- 
+  
 	@Autowired
 	private TeamMemberService teamMemberService;
 
