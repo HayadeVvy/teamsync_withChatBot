@@ -20,7 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Controller
 public class MainController {
-  
+   //깃 업로드 테스트
 	@Autowired
 	private TeamMemberService teamMemberService;
 
