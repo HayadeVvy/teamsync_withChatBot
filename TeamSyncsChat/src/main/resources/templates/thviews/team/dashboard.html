@@ -231,11 +231,12 @@
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
 
-    <!-- 서버에서 집계한 주별 일정 수 추이 / 칸반 카드 요약 데이터를 team-dashboard.js가 쓸 수 있게 전역에 심어둠 -->
+    <!-- 서버에서 집계한 주별 일정 수 추이 / 칸반 카드 요약 / 팀원별 완료 카드 데이터를 team-dashboard.js가 쓸 수 있게 전역에 심어둠 -->
     <script th:inline="javascript">
         /*<![CDATA[*/
         window.weeklyScheduleCounts = /*[[${weeklyScheduleCounts}]]*/ [];
         window.kanbanSummary = /*[[${kanbanSummary}]]*/ [];
+        window.memberSummary = /*[[${memberSummary}]]*/ [];
         /*]]>*/
     </script>
 

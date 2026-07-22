@@ -5,10 +5,10 @@ let teamCalendarFilter = 'ALL';
 let selectedTeamScheduleEvent = null;
 
 // 서버(TeamController.dashboard())에서 집계해 dashboard.html 인라인 스크립트로 심어준 값을 사용.
-// (dashboard.html에서 team-dashboard.js보다 먼저 window.kanbanSummary를 설정해둠)
+// (dashboard.html에서 team-dashboard.js보다 먼저 window.kanbanSummary / window.memberSummary를 설정해둠)
 const kanban = window.kanbanSummary || [];
 const notices = [];
-const members = [];
+const members = window.memberSummary || [];
 
 document.addEventListener('DOMContentLoaded', function () {
     initTeamCalendar();

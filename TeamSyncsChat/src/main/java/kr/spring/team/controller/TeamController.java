@@ -92,6 +92,18 @@ public class TeamController {
 		model.addAttribute("topMembers", topMembers);
 		model.addAttribute("memberTotal", members.size());
 
+		// "팀원별 완료 카드" 바 차트용 요약: selectMembersByTeamNum이 이미 집계해주는
+		// done_cnt(작성자 기준 완료 카드 수, MB-002)를 그대로 활용 (추가 쿼리 없음)
+		List<java.util.Map<String, Object>> memberSummary = members.stream()
+				.map(m -> {
+					java.util.Map<String, Object> mm = new java.util.HashMap<>();
+					mm.put("name", m.getUser_name());
+					mm.put("done", m.getDone_cnt());
+					return mm;
+				})
+				.collect(Collectors.toList());
+		model.addAttribute("memberSummary", memberSummary);
+
 		// ── 통계 카드 ─────────────────────────────────────────
 		// 1) 이번 달 일정 수: selectScheduleListByTeam → 이달 start_date 필터
 		java.time.YearMonth thisMonth = java.time.YearMonth.now();
