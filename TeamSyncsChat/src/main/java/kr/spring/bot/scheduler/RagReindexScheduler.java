@@ -3,6 +3,7 @@ package kr.spring.bot.scheduler;
 import java.util.List;
 import java.util.function.IntSupplier;
 
+import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -30,6 +31,7 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @Component
+@Profile("!test")
 public class RagReindexScheduler {
 
 	// 채팅 배치 재색인 시 조회할 기간(N일). 실시간 색인이 이미 대부분 커버하므로
