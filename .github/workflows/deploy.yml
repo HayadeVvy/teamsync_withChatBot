@@ -27,6 +27,8 @@ jobs:
 
       # Gradle Build
       - name: Build with Gradle
+        env:
+          SPRING_PROFILES_ACTIVE: ci
         run: |
           chmod +x gradlew
           ./gradlew clean build
