@@ -113,7 +113,7 @@ server:
       enabled: true
       force: true
 
-# RAG 재색인 안전망 배치(RagReindexScheduler) 주기 설정.
+# RAG 재색인 안전망 배치(RagReindexScheduler) 주기 설정. 
 # 기본값(1시간마다, 최초 실행은 앱 기동 1분 후)을 그대로 쓰면 이 블록은 없어도 됨 -
 # 필요할 때만 아래 주석을 풀어서 오버라이드. (반드시 이 위치처럼 최상위 레벨에 둘 것 -
 # spring: 블록 안에 들여쓰기로 넣으면 mvc/datasource 등 뒤에 오는 설정이 깨짐)
