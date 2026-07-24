@@ -104,6 +104,21 @@
           AND JOIN_STATUS = 1
     </select>
 
+    <!-- 팀장(ROLE=3) 1명 조회 (USERS 조인, 소속중인 팀원만)
+         알림 기능에서 '팀장에게 보내기' 대상 조회에 사용. 팀당 팀장은 1명이 원칙이지만
+         혹시 모를 다건 상황에서도 TooManyResults 예외가 나지 않도록 ROWNUM=1로 1건만 반환. -->
+    <select id="selectLeaderByTeamNum" parameterType="long" resultMap="teamMemberResultMap">
+        SELECT TM.TEAM_MEMBER_NUM, TM.TEAM_NUM, TM.USER_NUM,
+               TM.ROLE, TM.JOIN_STATUS, TM.JOINED_AT, TM.LAST_ACTIVITY_AT, TM.EXITED_AT,
+               U.USER_NAME, U.EMAIL, U.INTRO, U.PHOTO_NAME
+        FROM TEAM_MEMBER TM
+        JOIN USERS U ON TM.USER_NUM = U.USER_NUM
+        WHERE TM.TEAM_NUM = #{teamNum}
+          AND TM.ROLE = 3
+          AND TM.JOIN_STATUS = 1
+          AND ROWNUM = 1
+    </select>
+
     <!-- 내가 속한 팀 목록 (TEAM 조인) -->
     <select id="selectTeamsByUserNum" parameterType="long" resultMap="teamResultMap">
         SELECT T.TEAM_NUM, T.TEAM_NAME, T.DESCRIPTION,
