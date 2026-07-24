@@ -1,4 +1,4 @@
-dataconfig:
+dataconfig: 
   db-url: jdbc:oracle:thin:@211.238.142.200:1521:xe #localhost
   db-username: cteam01 #user01
   db-password: a1234   
