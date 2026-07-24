@@ -29,7 +29,7 @@ jobs:
       - name: Build with Gradle
         run: |
           chmod +x gradlew
-          ./gradlew clean build
+          ./gradlew clean test --stacktrace
 
       # SSH Key 생성
       - name: Create SSH Key
