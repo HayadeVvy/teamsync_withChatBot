@@ -2,8 +2,10 @@ package kr.spring.kanban.controller;
 
 import java.io.IOException;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -28,6 +30,8 @@ import kr.spring.kanban.vo.KanbanAssignVO;
 import kr.spring.kanban.vo.KanbanCardVO;
 import kr.spring.kanban.vo.KanbanChecklistVO;
 import kr.spring.kanban.vo.KanbanCommentVO;
+import kr.spring.notification.service.NotificationService;
+import kr.spring.notification.vo.NotificationVO;
 import kr.spring.team.service.TeamMemberService;
 import kr.spring.team.vo.TeamMemberVO;
 import kr.spring.users.vo.PrincipalDetails;
@@ -42,6 +46,8 @@ public class KanbanRestController {
 	private KanbanService kanbanService;
 	@Autowired
 	private TeamMemberService teamMemberService;
+	@Autowired
+	private NotificationService notificationService;
 	
 	// 팀번호 검증
 	private TeamMemberVO validateTeamMember(long team_num, long user_num, HttpSession session) {
@@ -70,6 +76,75 @@ public class KanbanRestController {
 			kanbanIndexingService.indexTeamCards(team_num);
 		} catch (Exception e) {
 			log.warn("칸반 카드 {} 후 자동 색인 실패 - team_num={}", action, team_num, e);
+		}
+	}
+
+	// 알림: 카드 담당자로 지정된 사용자에게 발송 (본인 제외, noti_type 3 = 칸반)
+	// 알림 발송 실패가 카드 생성/담당자 지정 자체를 실패시키지 않도록 예외를 삼키고 경고 로그만 남김
+	private void notifyKanbanAssignees(long team_num, long card_num, String cardTitle,
+			long senderNum, String senderName, List<Long> assigneeNums) {
+		// [진단용] 새 코드가 실제로 실행되는지 콘솔에서 바로 확인할 수 있도록 INFO 로그를 남긴다.
+		log.info("[KANBAN-NOTI] 담당자 알림 진입 - card_num={}, senderNum={}, assigneeNums={}",
+				card_num, senderNum, assigneeNums);
+		if (assigneeNums == null || assigneeNums.isEmpty()) {
+			log.info("[KANBAN-NOTI] 담당자 목록이 비어 있어 알림을 보내지 않음 - card_num={}", card_num);
+			return;
+		}
+		try {
+			for (Long assigneeNum : assigneeNums) {
+				if (assigneeNum == null || assigneeNum == senderNum) {
+					continue; // 본인 제외
+				}
+				NotificationVO noti = new NotificationVO();
+				noti.setSender_num(senderNum);
+				noti.setReceiver_num(assigneeNum);
+				noti.setTeam_num(team_num);
+				noti.setNoti_type(3);
+				noti.setTitle("칸반 카드 담당자 지정");
+				noti.setContent(senderName + "님이 '" + cardTitle + "' 카드의 담당자로 지정했습니다.");
+				noti.setLink("/kanban/board/" + team_num);
+				notificationService.addNotification(noti);
+				log.info("[KANBAN-NOTI] 알림 저장 완료 - receiver_num={}, card_num={}", assigneeNum, card_num);
+			}
+		} catch (Exception e) {
+			log.warn("[KANBAN-NOTI] 칸반 담당자 지정 알림 발송 실패 - team_num={}, card_num={}", team_num, card_num, e);
+		}
+	}
+
+	// 알림: 카드에 체크리스트/댓글 등 활동이 생기면 그 카드의 담당자 전원에게 발송 (행동한 본인 제외, noti_type 3 = 칸반).
+	// selectKanbanCard가 카드 제목과 담당자 목록(assignList)을 함께 채워주므로 그것을 재사용한다.
+	// 알림 발송 실패가 체크리스트/댓글 등록 자체를 실패시키지 않도록 예외를 삼키고 경고 로그만 남김.
+	private void notifyKanbanCardActivity(long team_num, long card_num, long actorNum, String actorName,
+			String notiTitle, String actionPhrase) {
+		try {
+			KanbanCardVO card = kanbanService.selectKanbanCard(card_num, team_num);
+			if (card == null) {
+				return;
+			}
+			List<KanbanAssignVO> assignList = card.getAssignList();
+			if (assignList == null || assignList.isEmpty()) {
+				log.info("[KANBAN-NOTI] 담당자가 없어 활동 알림을 보내지 않음 - card_num={}", card_num);
+				return;
+			}
+			Set<Long> notified = new HashSet<>(); // 한 사람이 중복 담당자로 잡혀도 알림은 1건만
+			for (KanbanAssignVO assign : assignList) {
+				long receiverNum = assign.getUser_num();
+				if (receiverNum == actorNum || !notified.add(receiverNum)) {
+					continue; // 본인 제외 + 중복 제외
+				}
+				NotificationVO noti = new NotificationVO();
+				noti.setSender_num(actorNum);
+				noti.setReceiver_num(receiverNum);
+				noti.setTeam_num(team_num);
+				noti.setNoti_type(3);
+				noti.setTitle(notiTitle);
+				noti.setContent(actorName + "님이 '" + card.getTitle() + "' 카드에 " + actionPhrase);
+				noti.setLink("/kanban/board/" + team_num);
+				notificationService.addNotification(noti);
+				log.info("[KANBAN-NOTI] {} 알림 저장 완료 - receiver_num={}, card_num={}", notiTitle, receiverNum, card_num);
+			}
+		} catch (Exception e) {
+			log.warn("[KANBAN-NOTI] 칸반 활동 알림 발송 실패 - team_num={}, card_num={}", team_num, card_num, e);
 		}
 	}
 
@@ -133,6 +208,9 @@ public class KanbanRestController {
 		kanbanService.insertKanbanCard(card,request);
 
 		reindexQuietly(team_num, "생성");
+
+		notifyKanbanAssignees(team_num, card.getCard_num(), card.getTitle(),
+				user_num, principal.getUsersVO().getUser_name(), card.getAssignee_nums());
 
 		return Map.of("result", "success");
 	}
@@ -289,6 +367,11 @@ public class KanbanRestController {
 		checklist.setCard_num(card_num);
 		checklist.setContent(content.trim());
 		kanbanService.insertKanbanChecklist(checklist);
+
+		// 이 카드 담당자들에게 체크리스트 추가 알림 (본인 제외)
+		notifyKanbanCardActivity(team_num, card_num, user_num, principal.getUsersVO().getUser_name(),
+				"칸반 체크리스트 추가", "체크리스트를 추가했습니다.");
+
 		map.put("result","success");
 		return ok(map);
 	}
@@ -391,12 +474,17 @@ public class KanbanRestController {
 			return forbidden(map);
 		}
 		KanbanCommentVO comment = new KanbanCommentVO();
-		
+
 		comment.setCard_num(card_num);
 		comment.setUser_num(principal.getUsersVO().getUser_num());
 		comment.setContent(content);
-		
+
 		kanbanService.insertComment(comment);
+
+		// 이 카드 담당자들에게 새 댓글 알림 (본인 제외)
+		notifyKanbanCardActivity(team_num, card_num, user_num, principal.getUsersVO().getUser_name(),
+				"칸반 새 댓글", "댓글을 남겼습니다.");
+
 		return ResponseEntity.ok(Map.of("message", "댓글이 등록되었습니다."));
 	}
 	/*=====================================================
@@ -488,10 +576,14 @@ public class KanbanRestController {
 
 	    kanbanService.insertKanbanCardAssign(assign);
 
+	    KanbanCardVO card = kanbanService.selectKanbanCard(card_num, team_num);
+	    notifyKanbanAssignees(team_num, card_num, card != null ? card.getTitle() : "",
+	            login_user_num, principal.getUsersVO().getUser_name(), List.of(user_num));
+
 	    map.put("result", "success");
 	    return ok(map);
 	}
-	
+
 	/*=====================================================
 	 * 담당자 삭제
 	 * ===================================================*/
