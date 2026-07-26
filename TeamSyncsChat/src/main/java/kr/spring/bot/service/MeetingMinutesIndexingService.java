@@ -1,13 +1,11 @@
 package kr.spring.bot.service;
 
 import java.text.SimpleDateFormat;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.springframework.ai.document.Document;
-import org.springframework.ai.transformer.splitter.TokenTextSplitter;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.stereotype.Service;
@@ -51,105 +49,65 @@ public class MeetingMinutesIndexingService {
 	// 해당 팀의 활성 회의록 전체를 색인 (참석자 이름 포함)
 	// status=2(삭제)는 selectMeetingMinutesListByTeam 쿼리 자체에서 이미 제외됨
 	public int indexTeamMinutes(long team_num) {
+		List<MeetingMinutesVO> minutesList = meetingMinutesMapper.selectMeetingMinutesListByTeam(team_num);
 
-	    List<MeetingMinutesVO> minutesList =
-	            meetingMinutesMapper.selectMeetingMinutesListByTeam(team_num);
+		List<Document> docs = minutesList.stream()
+				.map(minutes -> {
+					List<MeetingMinutesAttendeeVO> attendees =
+							meetingMinutesMapper.selectMeetingMinutesAttendeeList(minutes.getMinutes_num());
+					String attendeeNames = attendees.stream()
+							.map(MeetingMinutesAttendeeVO::getUser_name)
+							.collect(Collectors.joining(", "));
+					if (attendeeNames.isEmpty()) {
+						attendeeNames = "미지정";
+					}
 
-	    List<Document> docs = new ArrayList<>();
+					String meetingDate = minutes.getMeeting_date() != null
+							? dateTimeFormat.format(minutes.getMeeting_date()) : "미지정";
 
-	    TokenTextSplitter splitter =
-	    	    new TokenTextSplitter(
-	    	        400,   // chunk size
-	    	        100,   // overlap
-	    	        10,
-	    	        2000,
-	    	        true, null
-	    	    );
+					String writerName = (minutes.getWriter_name() != null && !minutes.getWriter_name().isBlank())
+							? minutes.getWriter_name() : "알수없음";
 
-	    for (MeetingMinutesVO minutes : minutesList) {
+					String scheduleTitle = (minutes.getSchedule_title() != null && !minutes.getSchedule_title().isBlank())
+							? minutes.getSchedule_title() : "연결된 일정 없음";
 
-	        List<MeetingMinutesAttendeeVO> attendees =
-	                meetingMinutesMapper.selectMeetingMinutesAttendeeList(minutes.getMinutes_num());
+					String content = (minutes.getContent() != null && !minutes.getContent().isBlank())
+							? minutes.getContent() : "(내용 없음)";
+					String decisionContent = (minutes.getDecision_content() != null && !minutes.getDecision_content().isBlank())
+							? minutes.getDecision_content() : "(결정사항 없음)";
+					String actionItem = (minutes.getAction_item() != null && !minutes.getAction_item().isBlank())
+							? minutes.getAction_item() : "(액션 아이템 없음)";
 
-	        String attendeeNames = attendees.stream()
-	                .map(MeetingMinutesAttendeeVO::getUser_name)
-	                .collect(Collectors.joining(", "));
+					String text = String.format(
+							"[회의록] %s\n일시: %s\n작성자: %s\n참석자: %s\n연결 일정: %s\n"
+							+ "내용: %s\n결정사항: %s\n액션 아이템: %s",
+							minutes.getTitle(),
+							meetingDate,
+							writerName,
+							attendeeNames,
+							scheduleTitle,
+							content,
+							decisionContent,
+							actionItem
+					);
 
-	        if (attendeeNames.isEmpty()) {
-	            attendeeNames = "미지정";
-	        }
+					return new Document(
+							"minutes-" + minutes.getMinutes_num(),
+							text,
+							Map.of(
+									"team_num", minutes.getTeam_num(),
+									"minutes_num", minutes.getMinutes_num(),
+									"source", "minutes"
+							)
+					);
+				})
+				.toList();
 
-	        String meetingDate = minutes.getMeeting_date() != null
-	                ? dateTimeFormat.format(minutes.getMeeting_date())
-	                : "미지정";
-
-	        String writerName =
-	                (minutes.getWriter_name() != null && !minutes.getWriter_name().isBlank())
-	                        ? minutes.getWriter_name()
-	                        : "알수없음";
-
-	        String scheduleTitle =
-	                (minutes.getSchedule_title() != null && !minutes.getSchedule_title().isBlank())
-	                        ? minutes.getSchedule_title()
-	                        : "연결된 일정 없음";
-
-	        String content =
-	                (minutes.getContent() != null && !minutes.getContent().isBlank())
-	                        ? minutes.getContent()
-	                        : "(내용 없음)";
-
-	        String decisionContent =
-	                (minutes.getDecision_content() != null && !minutes.getDecision_content().isBlank())
-	                        ? minutes.getDecision_content()
-	                        : "(결정사항 없음)";
-
-	        String actionItem =
-	                (minutes.getAction_item() != null && !minutes.getAction_item().isBlank())
-	                        ? minutes.getAction_item()
-	                        : "(액션 아이템 없음)";
-
-	        String text = String.format(
-	                "[회의록] %s\n" +
-	                "일시: %s\n" +
-	                "작성자: %s\n" +
-	                "참석자: %s\n" +
-	                "연결 일정: %s\n\n" +
-	                "내용:\n%s\n\n" +
-	                "결정사항:\n%s\n\n" +
-	                "액션 아이템:\n%s",
-	                minutes.getTitle(),
-	                meetingDate,
-	                writerName,
-	                attendeeNames,
-	                scheduleTitle,
-	                content,
-	                decisionContent,
-	                actionItem
-	        );
-
-	        Document original = new Document(
-	                "minutes-" + minutes.getMinutes_num(),
-	                text,
-	                Map.of(
-	                        "team_num", minutes.getTeam_num(),
-	                        "minutes_num", minutes.getMinutes_num(),
-	                        "source", "minutes"
-	                )
-	        );
-
-	        // 긴 회의록을 여러 Chunk로 분리
-	        List<Document> chunks = splitter.apply(List.of(original));
-
-	        docs.addAll(chunks);
-	    }
-
-	    if (!docs.isEmpty()) {
-	        vectorStore.add(docs);
-	    }
-
-	    log.info("[RAG] 회의록 색인 완료 : team_num={}, {} chunks", team_num, docs.size());
-
-	    return docs.size();
+		if (!docs.isEmpty()) {
+			vectorStore.add(docs);
+		}
+		log.info("[RAG] 회의록 색인 완료: team_num={}, {}건", team_num, docs.size());
+		return docs.size();
 	}
 
 	// 회의록 1건 삭제 시 벡터DB에서도 함께 제거
