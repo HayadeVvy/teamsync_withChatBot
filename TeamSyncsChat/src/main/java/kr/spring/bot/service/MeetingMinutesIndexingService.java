@@ -78,18 +78,7 @@ public class MeetingMinutesIndexingService {
 					String actionItem = (minutes.getAction_item() != null && !minutes.getAction_item().isBlank())
 							? minutes.getAction_item() : "(액션 아이템 없음)";
 
-					String text = String.format(
-							"[회의록] %s\n일시: %s\n작성자: %s\n참석자: %s\n연결 일정: %s\n"
-							+ "내용: %s\n결정사항: %s\n액션 아이템: %s",
-							minutes.getTitle(),
-							meetingDate,
-							writerName,
-							attendeeNames,
-							scheduleTitle,
-							content,
-							decisionContent,
-							actionItem
-					);
+					String text = "[회의록]";
 
 					return new Document(
 							"minutes-" + minutes.getMinutes_num(),
