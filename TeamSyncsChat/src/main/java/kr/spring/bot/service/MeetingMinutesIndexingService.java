@@ -57,7 +57,14 @@ public class MeetingMinutesIndexingService {
 
 	    List<Document> docs = new ArrayList<>();
 
-	    TokenTextSplitter splitter = new TokenTextSplitter();
+	    TokenTextSplitter splitter =
+	    	    new TokenTextSplitter(
+	    	        400,   // chunk size
+	    	        100,   // overlap
+	    	        10,
+	    	        2000,
+	    	        true, null
+	    	    );
 
 	    for (MeetingMinutesVO minutes : minutesList) {
 
