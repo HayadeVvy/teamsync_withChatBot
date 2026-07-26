@@ -47,17 +47,17 @@ jobs:
       # 서버 등록
       - name: Add known_hosts
         run: |
-          ssh-keyscan -H 13.209.77.75 >> ~/.ssh/known_hosts
+          ssh-keyscan -H 43.200.182.90 >> ~/.ssh/known_hosts
 
       # JAR 업로드
       - name: Upload Jar
         run: |
-          scp build/libs/*.jar ubuntu@13.209.77.75:~/
+          scp build/libs/*.jar ubuntu@43.200.182.90:~/
 
       # 실행
       - name: Restart Spring Boot
         run: |
-          ssh ubuntu@13.209.77.75 << 'EOF'
+          ssh ubuntu@43.200.182.90 << 'EOF'
             pkill -f 'java -jar' || true
             nohup java -jar ~/TeamSyncsChat-0.0.1-SNAPSHOT.jar > log.txt 2>&1 &
           EOF
