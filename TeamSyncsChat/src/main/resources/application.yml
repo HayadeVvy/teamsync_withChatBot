@@ -45,7 +45,7 @@ spring:
     vectorstore:
       chroma:
         client:
-          host: 127.0.0.1
+          host: http://localhost
           port: 8010
         tenant-name: SpringAiTenant
         database-name: SpringAiDatabase
