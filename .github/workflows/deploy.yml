@@ -57,7 +57,7 @@ jobs:
       # 실행
       - name: Restart Spring Boot
         run: |
-          ssh ubuntu@13.209.77.756 << 'EOF'
+          ssh ubuntu@13.209.77.75 << 'EOF'
             pkill -f 'java -jar' || true
             nohup java -jar ~/TeamSyncsChat-0.0.1-SNAPSHOT.jar > log.txt 2>&1 &
           EOF
