@@ -1,0 +1,86 @@
+%% TeamSync - 대시보드(Dashboard) 모듈 UML 클래스 다이어그램
+%% 대시보드는 전용 테이블 없이 일정/칸반/채팅/팀원 데이터를 집계한다.
+classDiagram
+    direction LR
+
+    class DashboardController {
+        +view(teamNum, month) DashboardView
+        +summary(teamNum, month) SummaryStats
+        +scheduleTrend(teamNum, month) ChartData
+        +memberCardChart(teamNum, month) ChartData
+        +channelRatioChart(teamNum, month) ChartData
+    }
+
+    class DashboardService {
+        +getSummary(teamNum, month) SummaryStats
+        +getScheduleTrend(teamNum, month) ChartData
+        +getMemberCompletedCards(teamNum, month) ChartData
+        +getChannelMessageRatio(teamNum, month) ChartData
+        +calcDelta(current, previous) DeltaStat
+        +handleEmptyOrError() DashboardView
+    }
+
+    class SummaryStats {
+        +int monthlyScheduleCount
+        +int completedCardCount
+        +int totalChatCount
+        +int activeMemberCount
+        +DeltaStat scheduleDelta
+        +DeltaStat cardDelta
+        +DeltaStat chatDelta
+    }
+
+    class DeltaStat {
+        +double value
+        +double changeRate
+        +String direction
+    }
+
+    class ChartData {
+        +String type
+        +List~String~ labels
+        +List~Number~ values
+    }
+
+    class DashboardView {
+        +SummaryStats summary
+        +ChartData scheduleTrend
+        +ChartData memberCards
+        +ChartData channelRatio
+        +boolean empty
+        +boolean error
+    }
+
+    %% 집계 소스 (다른 모듈 엔티티)
+    class Schedule {
+        +Long scheduleNum
+        +Long teamNum
+        +Date startDate
+    }
+    class KanbanCard {
+        +Long cardNum
+        +Long teamNum
+        +int status
+        +Long assigneeNum
+    }
+    class ChatMessage {
+        +Long msgNum
+        +Long channelNum
+    }
+    class TeamMember {
+        +Long teamNum
+        +Long userNum
+        +int joinStatus
+    }
+
+    DashboardController --> DashboardService : uses
+    DashboardService --> SummaryStats : builds
+    DashboardService --> ChartData : builds
+    DashboardService --> DashboardView : builds
+    SummaryStats --> DeltaStat
+    DashboardView --> SummaryStats
+    DashboardView --> ChartData
+    DashboardService ..> Schedule : aggregates
+    DashboardService ..> KanbanCard : aggregates
+    DashboardService ..> ChatMessage : aggregates
+    DashboardService ..> TeamMember : aggregates

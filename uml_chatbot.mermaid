@@ -1,0 +1,91 @@
+%% TeamSync - 챗봇(Chatbot / AI) 모듈 UML 클래스 다이어그램
+classDiagram
+    direction LR
+
+    class BotLog {
+        +Long botNum
+        +Long userNum
+        +Long teamNum
+        +String message
+        +Sender sender
+        +Date regDate
+    }
+
+    class Sender {
+        <<enumeration>>
+        USER : 1
+        BOT : 2
+    }
+
+    class ChatbotController {
+        +openWidget() void
+        +sendMessage(text) BotResponse
+        +requireLogin() void
+    }
+
+    class ChatbotService {
+        +chat(userNum, text) BotResponse
+        +handleGuest() BotResponse
+        +saveLog(BotLog) void
+        +handleModelError(ex) BotResponse
+    }
+
+    class RagService {
+        +retrieve(query, userContext) List~Document~
+        +answerWithContext(query) BotResponse
+        +attachSources(response) BotResponse
+    }
+
+    class LlmClient {
+        <<interface>>
+        +generate(prompt) String
+    }
+    class GeminiClient {
+        +generate(prompt) String
+    }
+    class GroqClient {
+        +generate(prompt) String
+    }
+
+    class CollaborationToolService {
+        <<function-calling>>
+        +queryCalendar() Data
+        +querySchedule() Data
+        +queryKanban() Data
+        +queryMeeting() Data
+        +createSchedule() void
+        +deleteSchedule() void
+    }
+
+    class BotResponse {
+        +String answer
+        +List~Source~ sources
+        +boolean isError
+    }
+
+    class BotLogRepository {
+        +save(BotLog) BotLog
+        +findByUser(userNum) List~BotLog~
+        +hardDeleteByUser(userNum) void
+    }
+
+    class User {
+        +Long userNum
+    }
+    class Team {
+        +Long teamNum
+    }
+
+    ChatbotController --> ChatbotService : uses
+    ChatbotService --> RagService : uses
+    ChatbotService --> LlmClient : calls
+    ChatbotService --> BotLogRepository : logs
+    ChatbotService --> BotResponse : returns
+    RagService --> CollaborationToolService : RAG query
+    RagService --> LlmClient : calls
+    LlmClient <|.. GeminiClient
+    LlmClient <|.. GroqClient
+    BotLog --> Sender
+    BotLog "many" --> "1" User
+    BotLog "many" --> "1" Team
+    BotLogRepository --> BotLog

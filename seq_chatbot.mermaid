@@ -1,0 +1,57 @@
+%% TeamSync - 챗봇(Chatbot / AI) 시퀀스 다이어그램
+sequenceDiagram
+    autonumber
+    actor User as 사용자
+    participant Widget as 플로팅 챗봇 위젯
+    participant Ctrl as ChatbotController
+    participant Service as ChatbotService
+    participant Rag as RagService
+    participant Tool as CollaborationToolService
+    participant Llm as LlmClient<br/>(Gemini/Groq)
+    participant Repo as BotLogRepository
+    participant DB as BOT_LOG 테이블
+
+    %% 챗봇 호출
+    Note over User,Widget: 챗봇 호출 (AI-002, AI-003)
+    User->>Widget: 우측하단 챗봇 버튼 클릭
+    Widget->>Ctrl: openWidget()
+    Ctrl-->>Widget: 대화창 표시
+
+    %% 로그인 여부 분기
+    User->>Widget: 메시지 입력
+    Widget->>Ctrl: sendMessage(text)
+    Ctrl->>Service: chat(userNum, text)
+
+    alt 비로그인 사용자 (AI-004)
+        Service-->>Ctrl: 로그인 유도 메시지
+        Ctrl-->>Widget: "로그인이 필요합니다"
+        Widget-->>User: 로그인 유도
+    else 로그인 사용자 (AI-005)
+        Service->>Repo: saveLog(사용자 메시지, sender=1)
+        Repo->>DB: INSERT
+
+        %% RAG 기반 협업 정보 조회
+        Note over Service,Llm: RAG 기반 응답 (AI-005, AI-007)
+        Service->>Rag: answerWithContext(query, userContext)
+        Rag->>Tool: 협업정보 조회(캘린더/일정/칸반/회의록)
+        Tool-->>Rag: 조회 데이터
+        Rag->>Llm: generate(prompt + context)
+
+        alt LLM 정상 응답
+            Llm-->>Rag: 생성 답변
+            Rag->>Rag: attachSources(response) (AI-007)
+            Rag-->>Service: BotResponse(answer + sources)
+            Service->>Repo: saveLog(챗봇 응답, sender=2)
+            Repo->>DB: INSERT
+            Service-->>Ctrl: BotResponse
+            Ctrl-->>Widget: 답변 + 참조 출처 표시
+            Widget-->>User: 응답 표시
+        else 타임아웃/사용량 제한 (AI-006)
+            Llm-->>Rag: 오류/타임아웃
+            Rag-->>Service: 예외 전달
+            Service->>Service: handleModelError(ex)
+            Service-->>Ctrl: 오류 메시지
+            Ctrl-->>Widget: "일시적 오류가 발생했습니다"
+            Widget-->>User: 오류 안내
+        end
+    end

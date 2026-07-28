@@ -1,0 +1,58 @@
+%% TeamSync - 대시보드(Dashboard) 시퀀스 다이어그램
+sequenceDiagram
+    autonumber
+    actor User as 사용자
+    participant View as 대시보드 화면
+    participant Ctrl as DashboardController
+    participant Service as DashboardService
+    participant Sched as Schedule(일정)
+    participant Kanban as KanbanCard(칸반)
+    participant Chat as ChatMessage(채팅)
+    participant Member as TeamMember(팀원)
+    participant Chart as Chart.js
+
+    %% 대시보드 진입
+    Note over User,Service: 대시보드 진입 / 월별 필터 (DB-001, DB-005)
+    User->>View: 팀 대시보드 진입 (월 선택)
+    View->>Ctrl: view(teamNum, month)
+    Ctrl->>Service: getSummary(teamNum, month)
+
+    %% 요약 통계 집계
+    Note over Service,Member: 요약 통계 카드 집계 (DB-001)
+    par 병렬 집계
+        Service->>Sched: 이번 달 일정 수 조회
+        Sched-->>Service: monthlyScheduleCount
+    and
+        Service->>Kanban: 완료 카드 수 조회
+        Kanban-->>Service: completedCardCount
+    and
+        Service->>Chat: 총 채팅 수 조회
+        Chat-->>Service: totalChatCount
+    and
+        Service->>Member: 활성 팀원 수 조회
+        Member-->>Service: activeMemberCount
+    end
+
+    %% 증감 계산
+    Note over Service: 전월/전주 대비 증감 (DB-006)
+    Service->>Service: calcDelta(current, previous)
+    Service-->>Ctrl: SummaryStats(+DeltaStat)
+
+    %% 차트 데이터 생성
+    Note over Ctrl,Chart: 차트 데이터 생성 (DB-002~004)
+    Ctrl->>Service: getScheduleTrend / getMemberCompletedCards / getChannelMessageRatio
+    Service->>Sched: 주별 일정 수
+    Service->>Kanban: 팀원별 완료 카드 수
+    Service->>Chat: 채널별 메시지 비율
+    Service-->>Ctrl: ChartData(line/bar/doughnut)
+
+    alt 데이터 존재 (정상)
+        Ctrl-->>View: DashboardView(summary + charts)
+        View->>Chart: 라인/바/도넛 렌더링
+        Chart-->>View: 차트 표시
+        View-->>User: 대시보드 표시
+    else 데이터 없음 / 집계 실패 (DB-007)
+        Service->>Service: handleEmptyOrError()
+        Ctrl-->>View: 빈 상태 / 에러 상태
+        View-->>User: 빈 상태 안내 또는 재시도 버튼
+    end

@@ -1,0 +1,63 @@
+%% TeamSync - 알림(Notification) 시퀀스 다이어그램
+sequenceDiagram
+    autonumber
+    actor User as 사용자
+    participant SrcModule as 이벤트 발생 모듈<br/>(일정/칸반/공지/팀)
+    participant Publisher as NotificationEventPublisher
+    participant Service as NotificationService
+    participant Repo as NotificationRepository
+    participant DB as NOTIFICATION 테이블
+    participant UI as 알림 UI(뱃지/목록)
+
+    %% 알림 생성 (이벤트 트리거)
+    Note over SrcModule,DB: 알림 생성 (NF-004)
+    SrcModule->>Publisher: 이벤트 발생(일정초대/칸반댓글/공지등록/팀초대/멘션)
+    Publisher->>Service: createNotification(event)
+    Service->>Service: buildLink(notiType, refId) (NF-007)
+    Service->>Repo: save(notification)
+    Repo->>DB: INSERT (read_status=1 안읽음)
+    DB-->>Repo: notiNum
+    Repo-->>Service: Notification
+
+    %% 실시간 갱신 (폴링)
+    Note over User,UI: 실시간 알림 갱신 (NF-006)
+    loop AJAX 폴링 (일정 주기)
+        UI->>Service: poll(userNum)
+        Service->>Repo: countUnread(userNum)
+        Repo->>DB: SELECT COUNT(read_status=1)
+        DB-->>Repo: unreadCount
+        Repo-->>Service: unreadCount
+        Service-->>UI: 읽지 않은 알림 수 (NF-002)
+        UI-->>User: 뱃지 숫자 갱신
+    end
+
+    %% 알림 목록 조회 및 처리
+    Note over User,DB: 목록 조회 / 직접 처리 (NF-001, NF-005)
+    User->>UI: 알림창 열기(탭 선택)
+    UI->>Service: getNotifications(userNum, type)
+    Service->>Repo: findByReceiver(userNum, type)
+    Repo->>DB: SELECT
+    DB-->>Repo: List~Notification~
+    Repo-->>Service: List~Notification~
+    Service-->>UI: 유형별 아이콘/색상/시간표기 (NF-008, NF-009)
+    UI-->>User: 알림 목록 표시
+
+    alt 일정/팀 초대 알림 (NF-005)
+        User->>UI: 수락 또는 거절 클릭
+        UI->>Service: acceptOrReject(notiNum, action)
+        Service->>Repo: 상태 반영 + 관련 모듈 처리
+        Repo->>DB: UPDATE
+        Service-->>UI: 처리 결과
+    else 일반 알림 클릭 (NF-007)
+        User->>UI: 알림 클릭
+        UI-->>User: link 페이지로 이동
+    end
+
+    %% 모두 읽음
+    Note over User,DB: 모두 읽음 처리 (NF-003)
+    User->>UI: 모두 읽음 클릭
+    UI->>Service: markAllAsRead(userNum)
+    Service->>Repo: updateAllRead(userNum)
+    Repo->>DB: UPDATE read_status=2
+    Service-->>UI: 완료
+    UI-->>User: 뱃지 0 표시

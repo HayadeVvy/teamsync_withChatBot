@@ -1,0 +1,85 @@
+%% TeamSync - 알림(Notification) 모듈 UML 클래스 다이어그램
+classDiagram
+    direction LR
+
+    class Notification {
+        +Long notiNum
+        +Long senderNum
+        +Long receiverNum
+        +Long teamNum
+        +NotiType notiType
+        +String title
+        +String content
+        +Date regDate
+        +ReadStatus readStatus
+        +String link
+    }
+
+    class NotiType {
+        <<enumeration>>
+        SCHEDULE : 1
+        CHAT : 2
+        KANBAN : 3
+        TEAM : 4
+        NOTICE : 5
+    }
+
+    class ReadStatus {
+        <<enumeration>>
+        UNREAD : 1
+        READ : 2
+    }
+
+    class NotificationController {
+        +list(type) List~Notification~
+        +unreadCount() int
+        +markAllRead() void
+        +handleInline(notiNum, action) void
+        +poll() List~Notification~
+    }
+
+    class NotificationService {
+        +getNotifications(userNum, type) List~Notification~
+        +getUnreadCount(userNum) int
+        +markAllAsRead(userNum) void
+        +createNotification(event) Notification
+        +acceptOrReject(notiNum, action) void
+        +buildLink(notiType, refId) String
+    }
+
+    class NotificationRepository {
+        +findByReceiver(userNum, type) List~Notification~
+        +countUnread(userNum) int
+        +updateAllRead(userNum) int
+        +save(Notification) Notification
+    }
+
+    class NotificationEventPublisher {
+        <<trigger>>
+        +onScheduleInvite() void
+        +onScheduleAcceptReject() void
+        +onKanbanComment() void
+        +onNoticeCreated() void
+        +onTeamInvite() void
+        +onMemberJoin() void
+        +onMention() void
+    }
+
+    class User {
+        +Long userNum
+        +String name
+    }
+    class Team {
+        +Long teamNum
+        +String teamName
+    }
+
+    NotificationController --> NotificationService : uses
+    NotificationService --> NotificationRepository : uses
+    NotificationService --> Notification : creates
+    NotificationEventPublisher --> NotificationService : triggers create
+    Notification --> NotiType
+    Notification --> ReadStatus
+    Notification "many" --> "1" User : sender
+    Notification "many" --> "1" User : receiver
+    Notification "many" --> "0..1" Team : relatedTeam
