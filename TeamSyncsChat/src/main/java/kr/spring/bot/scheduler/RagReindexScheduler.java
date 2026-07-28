@@ -3,6 +3,7 @@ package kr.spring.bot.scheduler;
 import java.util.List;
 import java.util.function.IntSupplier;
 
+import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -26,10 +27,11 @@ import lombok.extern.slf4j.Slf4j;
  * [주의] 여러 인스턴스로 배포하면(오토스케일링 등) 이 스케줄러가 인스턴스마다 각각
  * 실행되어 임베딩 API 호출이 인스턴스 수만큼 중복된다. Document id가 고정이라
  * 중복 실행 자체가 데이터를 깨뜨리진 않지만, 비용 낭비를 막으려면 ShedLock 같은
- * 분산 락을 걸거나 별도의 단일 워커에서만 돌리는 걸 권장한다.
+ * 분산 락을 걸거나 별도의 단일 워커에서만 돌리는 걸 권장한다.   
  */
 @Slf4j
 @Component
+@Profile("!test")
 public class RagReindexScheduler {
 
 	// 채팅 배치 재색인 시 조회할 기간(N일). 실시간 색인이 이미 대부분 커버하므로
