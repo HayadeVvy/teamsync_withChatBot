@@ -191,7 +191,11 @@
             m.content,
             m.send_date,
             p.content AS parentContent,
-            pu.user_name AS parentUserName
+            pu.user_name AS parentUserName,
+            (SELECT LISTAGG(mu.user_name, ', ') WITHIN GROUP (ORDER BY mu.user_name)
+               FROM chat_mention cm
+               JOIN users mu ON cm.mentioned_member_num = mu.user_num
+              WHERE cm.message_num = m.message_num) AS mentionedNames
 
         FROM chat_message m
 
@@ -231,7 +235,11 @@
             m.content,
             m.send_date,
             p.content AS parentContent,
-            pu.user_name AS parentUserName
+            pu.user_name AS parentUserName,
+            (SELECT LISTAGG(mu.user_name, ', ') WITHIN GROUP (ORDER BY mu.user_name)
+               FROM chat_mention cm
+               JOIN users mu ON cm.mentioned_member_num = mu.user_num
+              WHERE cm.message_num = m.message_num) AS mentionedNames
 
         FROM chat_message m
 
@@ -251,6 +259,54 @@
         WHERE m.send_date >= #{since}
 
         ORDER BY m.send_date ASC
+
+    </select>
+
+    <!-- 챗봇 "내 멘션" 답변용: 로그인 사용자(user_num)가 멘션된 메시지만 최신순 최대 20건.
+         이름 파싱 없이 CHAT_MENTION.mentioned_member_num = user_num으로 직접 필터링한다. -->
+    <select id="selectRecentMentionsForUser"
+            resultType="kr.spring.bot.vo.ChatIndexRow">
+
+        SELECT * FROM (
+            SELECT
+                m.message_num,
+                m.channel_num,
+                c.team_num,
+                m.user_num,
+                u.user_name AS userName,
+                m.content,
+                m.send_date,
+                p.content AS parentContent,
+                pu.user_name AS parentUserName,
+                (SELECT LISTAGG(mu.user_name, ', ') WITHIN GROUP (ORDER BY mu.user_name)
+                   FROM chat_mention cm2
+                   JOIN users mu ON cm2.mentioned_member_num = mu.user_num
+                  WHERE cm2.message_num = m.message_num) AS mentionedNames
+
+            FROM chat_message m
+
+            JOIN chat_channel c
+                ON m.channel_num = c.channel_num
+               AND c.team_num = #{team_num}
+
+            JOIN chat_mention cm
+                ON cm.message_num = m.message_num
+               AND cm.mentioned_member_num = #{user_num}
+
+            JOIN users u
+                ON m.user_num = u.user_num
+
+            LEFT JOIN chat_message p
+                ON m.parent_message = p.message_num
+
+            LEFT JOIN users pu
+                ON p.user_num = pu.user_num
+
+            WHERE m.send_date >= #{since}
+
+            ORDER BY m.send_date DESC
+        )
+        WHERE ROWNUM &lt;= 20
 
     </select>
 

@@ -21,4 +21,8 @@ public class ChatIndexRow {
 	// 답글("2층 F회의실이요")만으로는 못 찾던 검색이 잘 되게 함.
 	private String parentContent;
 	private String parentUserName;
+
+	// 이 메시지에서 멘션된 팀원 이름들(", "로 연결). 멘션이 없으면 null.
+	// 색인 텍스트/메타데이터에 넣어 "누가 멘션됐는지"를 챗봇이 검색·인용할 수 있게 함.
+	private String mentionedNames;
 }

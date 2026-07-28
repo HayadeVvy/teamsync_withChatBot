@@ -1,6 +1,7 @@
 package kr.spring.chat.controller;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -178,6 +179,8 @@ public class ChatRestController {
 			}
 		}
 
+		// 이 메시지에서 멘션된 팀원 이름을 모아 색인 텍스트/메타데이터에 넣는다(챗봇이 멘션 검색 가능하도록).
+		List<String> mentionedNames = new ArrayList<>();
 		if(content != null && content.contains("@")) {
 			List<TeamMemberVO> members = chatService.selectTeamMembers(team_num);
 			for(TeamMemberVO member : members) {
@@ -186,6 +189,7 @@ public class ChatRestController {
 					mentionVO.setMessage_num(msgVO.getMessage_num());
 					mentionVO.setMentioned_member_num(member.getUser_num());
 					chatService.insertMention(mentionVO);
+					mentionedNames.add(member.getUser_name());
 
 					// 멘션 알림 (noti_type 2 = 채팅). 자기 자신을 멘션한 경우는 제외.
 					// 알림 발송 실패가 메시지 전송 자체를 실패시키지 않도록 예외를 삼킴.
@@ -216,8 +220,9 @@ public class ChatRestController {
 		try {
 			String parentUserNameForIndex = parentMsg != null ? parentMsg.getUserName() : null;
 			String parentContentForIndex = parentMsg != null ? parentMsg.getContent() : null;
+			String mentionedNamesForIndex = mentionedNames.isEmpty() ? null : String.join(", ", mentionedNames);
 			chatIndexingService.indexSingleMessage(team_num, msgVO.getChannel_num(), msgVO.getMessage_num(), userName, content,
-					parentUserNameForIndex, parentContentForIndex);
+					parentUserNameForIndex, parentContentForIndex, mentionedNamesForIndex);
 		} catch (Exception e) {
 			log.warn("채팅 메시지 실시간 색인 실패 - channel_num={}, message_num={}", msgVO.getChannel_num(), msgVO.getMessage_num(), e);
 		}

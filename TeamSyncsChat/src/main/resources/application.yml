@@ -36,7 +36,7 @@ spring:
         options:
           model: openai/gpt-oss-120b
           temperature: 0.6 # GPT-OSS 계열 권장값(0.5~0.7). qwen3 때 쓰던 0.2는 이 모델엔 너무 낮음
-      # RAG용 임베딩은 Groq가 지원하지 않아서 실제 OpenAI를 따로 씀 (base-url/api-key를 chat과 분리)
+      # RAG용 임베딩은 Groq가 지원하지 않아서 실제 OpenAI를 따로 씀 (base-url/api-key를 chat과 분리) 
       embedding:
         base-url: https://api.openai.com
         api-key: ${dataconfig.openai-embedding-api-key}
@@ -45,7 +45,7 @@ spring:
     vectorstore:
       chroma:
         client:
-          host: http://43.201.154.202
+          host: http://211.238.142.200
           port: 8010
         tenant-name: SpringAiTenant
         database-name: SpringAiDatabase

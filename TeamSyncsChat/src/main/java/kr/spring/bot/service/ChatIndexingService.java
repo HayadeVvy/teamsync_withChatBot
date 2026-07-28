@@ -59,13 +59,34 @@ public class ChatIndexingService {
 	// 원본 작성자/내용을 같이 텍스트에 넣어 "회의 어디서 해?" 같은 원본 질문 키워드로도
 	// 답글이 검색되게 한다. 답글이 아니면(parentContent == null) 기존 포맷 그대로.
 	private static String buildIndexText(String timestamp, String userName, String content,
-			String parentUserName, String parentContent) {
-		String base = "[" + timestamp + "] " + userName + ": " + content;
+			String parentUserName, String parentContent, String mentionedNames) {
+		String base;
 		if (parentContent == null || parentContent.isBlank()) {
-			return base;
+			base = "[" + timestamp + "] " + userName + ": " + content;
+		} else {
+			String who = (parentUserName == null || parentUserName.isBlank()) ? "이전 메시지" : parentUserName + "님";
+			base = "[" + timestamp + "] " + userName + " (" + who + "의 \"" + parentContent + "\"에 대한 답글): " + content;
 		}
-		String who = (parentUserName == null || parentUserName.isBlank()) ? "이전 메시지" : parentUserName + "님";
-		return "[" + timestamp + "] " + userName + " (" + who + "의 \"" + parentContent + "\"에 대한 답글): " + content;
+		// 멘션이 있으면 "누가 멘션됐는지"를 텍스트에 명시해, "@이름"만으로는 약하게 잡히던
+		// 임베딩을 보강한다. ("이서연 멘션된 메시지" 같은 질문으로도 검색되게 함)
+		if (mentionedNames != null && !mentionedNames.isBlank()) {
+			base = base + " (멘션: " + mentionedNames + ")";
+		}
+		return base;
+	}
+
+	// 색인 문서 메타데이터 생성. 멘션이 있을 때만 "mentioned" 키를 추가(값이 null이면 넣지 않음).
+	private static Map<String, Object> buildMetadata(long team_num, long channel_num, long message_num,
+			String mentionedNames) {
+		Map<String, Object> meta = new java.util.HashMap<>();
+		meta.put("team_num", team_num);
+		meta.put("channel_num", channel_num);
+		meta.put("message_num", message_num);
+		meta.put("source", "chat");
+		if (mentionedNames != null && !mentionedNames.isBlank()) {
+			meta.put("mentioned", mentionedNames);
+		}
+		return meta;
 	}
 
 	//유저들이 보낸 메시지 인덱싱
@@ -84,13 +105,9 @@ public class ChatIndexingService {
 				.map(row -> new Document(
 						"chat-" + row.getMessage_num(),
 						buildIndexText(row.getSend_date(), row.getUserName(), row.getContent(),
-								row.getParentUserName(), row.getParentContent()),
-						Map.of(
-								"team_num", row.getTeam_num(),
-								"channel_num", row.getChannel_num(),
-								"message_num", row.getMessage_num(),
-								"source", "chat"
-						)
+								row.getParentUserName(), row.getParentContent(), row.getMentionedNames()),
+						buildMetadata(row.getTeam_num(), row.getChannel_num(), row.getMessage_num(),
+								row.getMentionedNames())
 				))
 				.toList();
 
@@ -113,13 +130,9 @@ public class ChatIndexingService {
 				.map(row -> new Document(
 						"chat-" + row.getMessage_num(),
 						buildIndexText(row.getSend_date(), row.getUserName(), row.getContent(),
-								row.getParentUserName(), row.getParentContent()),
-						Map.of(
-								"team_num", row.getTeam_num(),
-								"channel_num", row.getChannel_num(),
-								"message_num", row.getMessage_num(),
-								"source", "chat"
-						)
+								row.getParentUserName(), row.getParentContent(), row.getMentionedNames()),
+						buildMetadata(row.getTeam_num(), row.getChannel_num(), row.getMessage_num(),
+								row.getMentionedNames())
 				))
 				.toList();
 
@@ -145,7 +158,7 @@ public class ChatIndexingService {
 	// 텍스트 맨 앞에 전송 시각을 붙여서, 벌크 색인(indexRecentMessagesForUser)과
 	// 동일한 형식을 유지 - 챗봇이 원문/시각을 그대로 인용할 수 있게 함.
 	public void indexSingleMessage(long team_num, long channel_num, long message_num, String userName, String content) {
-		indexSingleMessage(team_num, channel_num, message_num, userName, content, null, null);
+		indexSingleMessage(team_num, channel_num, message_num, userName, content, null, null, null);
 	}
 
 	// 답글로 보낸 메시지는 원본 작성자/내용(parentUserName/parentContent)을 같이 넘겨주면
@@ -153,22 +166,26 @@ public class ChatIndexingService {
 	// 답글이 아니면 parentUserName/parentContent를 null로 넘기면 기존과 동일하게 동작.
 	public void indexSingleMessage(long team_num, long channel_num, long message_num, String userName, String content,
 			String parentUserName, String parentContent) {
+		indexSingleMessage(team_num, channel_num, message_num, userName, content, parentUserName, parentContent, null);
+	}
+
+	// 멘션이 포함된 메시지는 멘션된 팀원 이름들(", "로 연결)을 mentionedNames로 넘겨주면
+	// 색인 텍스트에 "(멘션: 이름...)"을 붙이고 메타데이터에도 남겨, 챗봇이 멘션을 검색·인용할 수 있게 한다.
+	// 멘션이 없으면 mentionedNames를 null로 넘기면 기존과 동일하게 동작.
+	public void indexSingleMessage(long team_num, long channel_num, long message_num, String userName, String content,
+			String parentUserName, String parentContent, String mentionedNames) {
 		if (content == null || content.isBlank()) {
 			return; // 파일만 있고 텍스트가 없는 메시지 등은 색인 대상에서 제외
 		}
 		String timestamp = LocalDateTime.now().format(TIMESTAMP_FORMAT);
 		Document doc = new Document(
 				"chat-" + message_num,
-				buildIndexText(timestamp, userName, content, parentUserName, parentContent),
-				Map.of(
-						"team_num", team_num,
-						"channel_num", channel_num,
-						"message_num", message_num,
-						"source", "chat"
-				)
+				buildIndexText(timestamp, userName, content, parentUserName, parentContent, mentionedNames),
+				buildMetadata(team_num, channel_num, message_num, mentionedNames)
 		);
 		vectorStore.add(List.of(doc));
-		log.info("[RAG] 채팅 실시간 색인: team_num={}, channel_num={}, message_num={}", team_num, channel_num, message_num);
+		log.info("[RAG] 채팅 실시간 색인: team_num={}, channel_num={}, message_num={}, 멘션={}",
+				team_num, channel_num, message_num, mentionedNames);
 	}
 
 	// 채널(채팅방) 삭제 시, 그 채널의 메시지들을 벡터DB에서도 함께 제거.
@@ -181,6 +198,29 @@ public class ChatIndexingService {
 		List<String> ids = messageNums.stream().map(n -> "chat-" + n).toList();
 		vectorStore.delete(ids);
 		log.info("[RAG] 채널 삭제로 인한 색인 정리: channel_num={}, {}건 제거", channel_num, ids.size());
+	}
+
+	// 챗봇 "내 멘션" 답변용 조회 기간(N일). 멘션은 드물어서 채팅 색인(7일)보다 넉넉히 잡음.
+	private static final int MY_MENTIONS_DAYS = 30;
+
+	// 챗봇 "내가 멘션된 메시지" 전용 조회. 의미검색이 아니라 CHAT_MENTION을 로그인 사용자
+	// 기준으로 직접 조회하므로, 이름을 문장에서 파싱할 필요 없이 정확히 "본인이 멘션된" 것만 나온다.
+	// searchMyCards(칸반 내 카드)와 같은 방식 - 색인 텍스트/메타데이터 포맷도 채팅 색인과 동일하게 맞춤.
+	public List<Document> searchMyMentions(long team_num, long user_num) {
+		LocalDateTime since = LocalDateTime.now().minusDays(MY_MENTIONS_DAYS);
+		List<ChatIndexRow> rows = chatMapper.selectRecentMentionsForUser(team_num, user_num, since);
+		List<Document> docs = rows.stream()
+				.filter(row -> row.getContent() != null && !row.getContent().isBlank())
+				.map(row -> new Document(
+						"chat-" + row.getMessage_num(),
+						buildIndexText(row.getSend_date(), row.getUserName(), row.getContent(),
+								row.getParentUserName(), row.getParentContent(), row.getMentionedNames()),
+						buildMetadata(row.getTeam_num(), row.getChannel_num(), row.getMessage_num(),
+								row.getMentionedNames())
+				))
+				.toList();
+		log.info("[RAG 채팅-내멘션조회] team_num={}, user_num={}, {}건", team_num, user_num, docs.size());
+		return docs;
 	}
 
 	//현재 질문과 관련있는 해당 팀의 채팅 메세지만 검색(다른팀 채팅은 절대 안 섞이도록 team_num으로 필터링

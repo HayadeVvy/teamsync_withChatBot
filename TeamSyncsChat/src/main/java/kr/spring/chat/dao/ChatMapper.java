@@ -95,4 +95,9 @@ public interface ChatMapper {
 	//(selectRecentMessagesForUser와 달리 특정 사용자로 안 좁히고 팀 전체를 대상으로 함)
 	List<ChatIndexRow> selectRecentMessagesForTeam(@Param("team_num") long team_num, @Param("since") LocalDateTime since);
 
+	//챗봇 "내 멘션" 답변용: 로그인 사용자(user_num)가 멘션된 메시지만 최신순으로 조회.
+	//이름 파싱 없이 CHAT_MENTION.mentioned_member_num = user_num 기준으로 직접 필터링한다.
+	List<ChatIndexRow> selectRecentMentionsForUser(@Param("team_num") long team_num,
+			@Param("user_num") long user_num, @Param("since") LocalDateTime since);
+
 }

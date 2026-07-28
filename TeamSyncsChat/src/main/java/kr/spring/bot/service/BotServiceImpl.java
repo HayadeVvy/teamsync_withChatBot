@@ -220,6 +220,12 @@ public class BotServiceImpl implements BotService {
 						   명시적으로 요청한 게 아니라면 불필요한 정보입니다. 이런 거부/안내성 답변은
 						   물론이고 다른 모든 답변에서도, 질문과 직접 관련 없는 참고 자료 항목까지
 						   굳이 다 나열하지 말고 질문에 필요한 만큼만 답하세요.
+						18. [내가(질문자) 멘션된 메시지] 블록이 주어지면, 그것은 로그인한 질문자 본인이
+						   멘션된 채팅만 직접 조회한 정확한 목록입니다. "나 멘션된 거 있어?", "누가 나
+						   언급했어?", "내 멘션 보여줘" 같은 질문에는 이 블록만 근거로 답하세요. 질문에
+						   특정 타인 이름이 섞여 있더라도, 멘션은 항상 질문자 본인이 멘션된 것 기준으로만
+						   답합니다. 블록이 "멘션된 메시지가 없습니다"로 비어 있으면 지어내지 말고 최근에
+						   멘션된 기록이 없다고 답하세요.
 						""")
 				.build();
 	}
@@ -267,7 +273,7 @@ public class BotServiceImpl implements BotService {
 			return respondAndLog(user_num, team_num, clarify.get());
 		}
 
-		RagContextBlock chatBlock = chatBotService.buildContextBlock(team_num, message);
+		RagContextBlock chatBlock = chatBotService.buildContextBlock(team_num, user_num, message);
 		RagContextBlock kanbanBlock = kanbanBotService.buildContextBlock(team_num, user_num, message);
 		RagContextBlock scheduleBlock = scheduleBotService.buildContextBlock(team_num, message);
 		RagContextBlock minutesBlock = meetingMinutesBotService.buildContextBlock(team_num, message);

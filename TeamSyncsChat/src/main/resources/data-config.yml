@@ -3,9 +3,9 @@ dataconfig:
   db-username: cteam01 #user01
   db-password: a1234   
   rememberme-key: hayden
-  mail-username: teamsync97@gmail.com
-  mail-password: ddbh cxfi gagm yxyr
-  groq-api-key: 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
-  openai-embedding-api-key: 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
-  google-client-id: 708039353752-73m8tpa22493edjqgqm7ulnvmpcjdh3n.apps.googleusercontent.com
-  google-client-secret: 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
+  mail-username: 
+  mail-password: 
+  groq-api-key: 
+  openai-embedding-api-key: 
+  google-client-id: 
+  google-client-secret:
